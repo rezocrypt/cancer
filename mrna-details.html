@@ -1,0 +1,392 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>mRNA Vaccines & Cancer</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/topojson/3.0.2/topojson.min.js"></script>
+<script src="world.js"></script>
+<script src="data.js"></script>
+<style>
+:root {
+  color-scheme: light;
+  --page: #f6f5f2; --surface: #ffffff; --surface-2: #efede8; --land: #e6e3dc; --line: #e4e1da;
+  --ink: #191919; --ink-2: #5f5f5f; --ink-3: #8a8a8a;
+  --harm: #ec4647; --neutral: #9a9a9a; --noharm: #257de0;
+  --accent: #191919;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --page: #0f0f0f; --surface: #191919; --surface-2: #232323; --land: #2a2a2a; --line: #2e2e2e;
+    --ink: #efefef; --ink-2: #a3a3a3; --ink-3: #7c7c7c;
+    --harm: #eb6263; --neutral: #a8a8a8; --noharm: #338ced; --accent: #efefef;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #0f0f0f; --surface: #191919; --surface-2: #232323; --land: #2a2a2a; --line: #2e2e2e;
+  --ink: #efefef; --ink-2: #a3a3a3; --ink-3: #7c7c7c;
+  --harm: #eb6263; --neutral: #a8a8a8; --noharm: #338ced; --accent: #efefef;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--page); color: var(--ink); font: 15px/1.55 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 40px 16px 80px; }
+header h1 { font-size: clamp(26px, 4vw, 38px); line-height: 1.15; margin: 0 0 10px; font-weight: 650; letter-spacing: -0.02em; }
+header p.lede { color: var(--ink-2); max-width: 760px; margin: 0; font-size: 16px; }
+.eyebrow { text-transform: uppercase; letter-spacing: .08em; font-size: 12px; color: var(--ink-3); margin-bottom: 10px; }
+section { margin-top: 44px; }
+h2 { font-size: 19px; margin: 0 0 4px; font-weight: 620; letter-spacing: -0.01em; }
+.sub { color: var(--ink-2); margin: 0 0 16px; font-size: 14px; max-width: 760px; }
+.card { background: var(--surface); border-radius: 14px; padding: 20px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-top: 28px; }
+.tile { background: var(--surface); border-radius: 12px; padding: 16px 18px; }
+.tile .label { color: var(--ink-2); font-size: 13px; }
+.tile .value { font-size: 28px; font-weight: 640; letter-spacing: -0.02em; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.tile .hint { color: var(--ink-3); font-size: 12px; margin-top: 2px; }
+.verdict { margin-top: 18px; background: var(--surface); border-radius: 14px; padding: 18px 20px; border-left: 3px solid var(--noharm); }
+.verdict b { font-weight: 640; }
+.legend { display: flex; flex-wrap: wrap; gap: 16px; font-size: 13px; color: var(--ink-2); align-items: center; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
+.controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px; }
+.chip { border: 1px solid var(--line); background: var(--surface); color: var(--ink-2); border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+.chip[aria-pressed="true"] { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+.map-card { position: relative; padding: 0; overflow: hidden; }
+#map { display: block; width: 100%; height: auto; cursor: grab; touch-action: none; }
+#map:active { cursor: grabbing; }
+.map-foot { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 12px 18px 16px; }
+.map-btns { position: absolute; right: 12px; top: 12px; display: flex; flex-direction: column; gap: 6px; }
+.map-btns button { width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font-size: 16px; cursor: pointer; }
+.tip { position: fixed; pointer-events: none; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font-size: 13px; max-width: 320px; box-shadow: 0 6px 24px rgba(0,0,0,.12); opacity: 0; transition: opacity .12s; z-index: 10; }
+.tip .t { font-weight: 620; }
+.tip .m { color: var(--ink-2); }
+.tip ul { margin: 6px 0 0; padding-left: 16px; }
+.tip li { margin: 2px 0; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 820px) { .grid2 { grid-template-columns: 1fr; } }
+svg text { fill: var(--ink-2); font-size: 12px; }
+svg .axis line, svg .axis path { stroke: var(--line); }
+.key-list { display: grid; gap: 10px; }
+.key { background: var(--surface); border-radius: 12px; padding: 14px 16px; display: grid; grid-template-columns: 56px 1fr; gap: 12px; }
+.score { font-size: 22px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.score small { display: block; font-size: 11px; color: var(--ink-3); font-weight: 400; }
+.key .ttl { font-weight: 600; }
+.key .meta { color: var(--ink-3); font-size: 12.5px; }
+.key .res { margin-top: 4px; font-size: 14px; }
+.key .note { color: var(--ink-2); font-size: 13px; margin-top: 2px; }
+.pill { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-2); background: var(--surface-2); border-radius: 999px; padding: 2px 9px; margin-right: 6px; white-space: nowrap; }
+.pill i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.flag { color: var(--harm); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+.table-tools { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; align-items: center; }
+input[type=search], select { font: inherit; font-size: 14px; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); }
+input[type=search] { flex: 1; min-width: 200px; }
+.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.tbl th { text-align: left; color: var(--ink-3); font-weight: 500; font-size: 12px; padding: 8px 10px; border-bottom: 1px solid var(--line); cursor: pointer; white-space: nowrap; user-select: none; }
+.tbl td { padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.tbl tr.row { cursor: pointer; }
+.tbl tr.row:hover td { background: var(--surface-2); }
+.tbl tr.detail td { background: var(--surface-2); color: var(--ink-2); font-size: 13px; }
+.tbl a { color: inherit; }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+.tbl-wrap { overflow-x: auto; }
+@media (max-width: 700px) { .hide-sm { display: none; } }
+.prose { max-width: 780px; color: var(--ink-2); font-size: 14.5px; }
+.prose h3 { color: var(--ink); font-size: 15px; margin: 20px 0 4px; }
+.prose code { background: var(--surface-2); padding: 1px 5px; border-radius: 5px; font-size: 13px; }
+.prisma { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 13px; color: var(--ink-2); margin-top: 10px; }
+.prisma span.b { background: var(--surface); border-radius: 8px; padding: 6px 10px; color: var(--ink); }
+.theme-btn { position: absolute; right: 16px; top: 16px; }
+.more { margin-top: 10px; color: var(--ink-3); font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="wrap" style="position:relative">
+<button class="chip theme-btn" id="themeBtn" aria-label="Toggle dark mode">◐</button>
+<header>
+  <div class="eyebrow">Systematic review · PubMed · graded database</div>
+  <h1>Do mRNA vaccines cause cancer?</h1>
+  <p class="lede">A structured review of the indexed literature on COVID-19 mRNA vaccination and cancer incidence, progression and proposed mechanisms. Every included paper was graded for study design, risk of bias and quality, and placed on the map where the research was done.</p>
+  <div class="tiles" id="tiles"></div>
+  <div class="verdict" id="verdict"></div>
+</header>
+
+<section>
+  <h2>Where the research comes from</h2>
+  <p class="sub">Dot size = strength of evidence. Colour = what that evidence found. Click a city to see its papers.</p>
+  <div class="controls"><button class="chip" id="weakToggle" aria-pressed="false">Show case reports &amp; lab studies</button></div>
+  <div class="card map-card">
+    <svg id="map" role="img" aria-label="World map of study locations"></svg>
+    <div class="map-btns"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zreset" aria-label="Reset zoom">⟲</button></div>
+    <div class="map-foot">
+      <div class="legend">
+        <span><i style="background:var(--noharm)"></i>No harm</span>
+        <span><i style="background:var(--harm)"></i>Harm signal</span>
+        <span><i style="background:var(--neutral)"></i>Neutral</span>
+        <span id="weakKey" hidden><i style="background:transparent;border:1.5px solid var(--ink-3)"></i>Weak evidence only</span>
+      </div>
+      <div class="legend" id="mapCount"></div>
+    </div>
+  </div>
+</section>
+
+<section class="grid2">
+  <div>
+    <h2>Evidence by strength of design</h2>
+    <p class="sub">Clinical-outcome papers (incidence, mortality, progression) by evidence tier. The number at the end of each bar is the quality-weighted mean stance, from −2 (evidence against harm) to +2 (evidence for harm).</p>
+    <div class="card"><svg id="tiers"></svg></div>
+  </div>
+  <div>
+    <h2>Quality of papers by what they report</h2>
+    <p class="sub">Each dot is one manually graded paper, placed by its quality score (0–10). Harm signals come mostly from case reports and hypotheses at the low end of the scale.</p>
+    <div class="card"><svg id="quality"></svg></div>
+  </div>
+</section>
+
+<section>
+  <h2>Publications per year</h2>
+  <p class="sub">All included papers, by publication year and stance.</p>
+  <div class="card"><svg id="years"></svg></div>
+</section>
+
+<section>
+  <h2>The studies that carry the weight</h2>
+  <p class="sub">Controlled clinical evidence (tiers 1–3: trials, cohorts, case-control and population time series), ranked by evidence weight. Flags mark retracted papers or papers with a publisher's concern.</p>
+  <div class="key-list" id="keyList"></div>
+</section>
+
+<section>
+  <h2>All included studies</h2>
+  <p class="sub">Search or filter, click a column to sort, click a row for the key result and the grading note.</p>
+  <div class="table-tools">
+    <input type="search" id="q" placeholder="Search title, journal, city, note…" aria-label="Search studies">
+    <select id="fGroup" aria-label="Evidence group"><option value="">All groups</option><option value="clinical">Clinical outcomes</option><option value="mechanistic">Mechanistic / lab / reviews</option><option value="diagnostic_mimic">Imaging & diagnostic mimics</option></select>
+    <select id="fSide" aria-label="Stance"><option value="">Any stance</option><option value="1">Harm signal</option><option value="0">Neutral</option><option value="-1">No harm / benefit</option></select>
+    <button class="chip" id="clearCity" hidden></button>
+  </div>
+  <div class="card tbl-wrap" style="padding:6px 8px"><table class="tbl" id="tbl"><thead></thead><tbody></tbody></table></div>
+  <div class="more" id="tblCount"></div>
+</section>
+
+<section class="prose">
+  <h2>Method</h2>
+  <div class="prisma" id="prisma"></div>
+  <h3>Search</h3>
+  <p>PubMed E-utilities, 32 queries: COVID-19/mRNA vaccine terms crossed with cancer incidence, lymphoma, leukaemia, recurrence and progression, case reports, oncogenic mechanisms, DNA contamination, reverse transcription, pharmacovigilance, cancer registries and mortality trends, imaging mimics, spike-protein effects on cancer cells, IgG4, and checkpoint-inhibitor survival. Citation counts come from Semantic Scholar.</p>
+  <h3>Screening</h3>
+  <p>(1) A transparent rule-based pre-screen: the exposure must be COVID-19/mRNA vaccination, the outcome must involve cancer, and papers on therapeutic cancer vaccines or immunogenicity alone were removed. (2) Title screening. (3) Abstract reading and grading. Every candidate's decision and reason is kept in the <code>screening</code> table.</p>
+  <h3>Grading</h3>
+  <p><b>Stance</b> runs from −2 to +2, relative to the claim "vaccines cause or accelerate cancer". <b>Evidence tier</b>: 1 = RCT or meta-analysis; 2 = cohort, case-control or target-trial emulation; 3 = ecological or interrupted time series; 4 = case series or systematic review of case reports; 5 = single case report, in-vitro, animal, narrative review or hypothesis. <b>Quality</b> (0–10) is an overall judgement of design, size, control of confounding (especially healthy-vaccinee and detection bias), plausibility of latency, and replication. <b>Weight</b> = quality/10 × tier weight (1, .8, .6, .3, .1) × vaccine relevance (mRNA 1, mixed .7, spike-protein-only .5, non-mRNA .25). Retracted papers are down-weighted ×0.05. Imaging-mimic papers were graded by rule (design from publication type) and are reported separately.</p>
+  <h3>Limitations</h3>
+  <p>One reviewer, working from abstracts only (no full texts). PubMed only, so preprints and grey literature are under-represented. Cities are a proxy, taken from the data location or the first author's affiliation. The follow-up of the controlled studies (≤4 years) cannot exclude very long-latency effects. Absence of evidence for small effects is not proof of zero effect.</p>
+</section>
+</div>
+<div class="tip" id="tip"></div>
+
+<script>
+const S = window.STUDIES, SUM = window.SUMMARY;
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const sideOf = s => s > 0 ? 1 : s < 0 ? -1 : 0;
+const SIDE = { 1: {label: "Harm signal", v: "--harm"}, 0: {label: "Neutral", v: "--neutral"}, "-1": {label: "No harm / benefit", v: "--noharm"} };
+const GROUP = { clinical: "Clinical outcomes", mechanistic: "Mechanistic / lab / reviews", diagnostic_mimic: "Imaging & diagnostic mimic" };
+const pretty = s => (s || "").replace(/_/g, " ");
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]));
+const fmt = d3.format(",");
+const tip = document.getElementById("tip");
+function showTip(html, e) { tip.innerHTML = html; tip.style.opacity = 1; moveTip(e); }
+function moveTip(e) { const w = tip.offsetWidth, h = tip.offsetHeight; let x = e.clientX + 14, y = e.clientY + 14; if (x + w > innerWidth - 8) x = e.clientX - w - 14; if (y + h > innerHeight - 8) y = e.clientY - h - 14; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hideTip() { tip.style.opacity = 0; }
+
+/* ---------- theme ---------- */
+document.getElementById("themeBtn").onclick = () => {
+  const cur = document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  document.documentElement.dataset.theme = cur === "dark" ? "light" : "dark";
+  try { localStorage.setItem("theme", document.documentElement.dataset.theme); } catch (e) {}
+  drawAll();
+};
+try { const t = localStorage.getItem("theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
+
+/* ---------- header ---------- */
+const clin = S.filter(d => d.evidence_group === "clinical");
+const ctrl = clin.filter(d => d.evidence_tier <= 3);
+const ctrlHarm = ctrl.filter(d => d.stance > 0);
+const nCities = new Set(S.filter(d => d.city).map(d => d.city + d.country)).size;
+const nCountries = new Set(S.filter(d => d.country).map(d => d.country)).size;
+document.getElementById("tiles").innerHTML = [
+  ["Records screened", fmt(SUM.prisma.identified), "PubMed, 32 queries"],
+  ["Papers included", fmt(SUM.prisma.included), `${SUM.prisma.manually_graded} hand-graded`],
+  ["Controlled clinical studies", ctrl.length, `${ctrlHarm.length} report a harm signal`],
+  ["Weighted stance, controlled", (SUM.clinical_controlled.weighted_stance > 0 ? "+" : "") + SUM.clinical_controlled.weighted_stance.toFixed(2), "−2 against harm … +2 for harm"],
+  ["Cities", nCities, `${nCountries} countries`],
+].map(([l, v, h]) => `<div class="tile"><div class="label">${l}</div><div class="value">${v}</div><div class="hint">${h}</div></div>`).join("");
+document.getElementById("verdict").innerHTML = `<b>Bottom line:</b> the controlled evidence (randomised-trial subgroup, nationwide cohorts, interrupted time series, target-trial emulations) does not show mRNA vaccines causing or accelerating cancer. The quality-weighted stance for tiers 1–3 is <b>${SUM.clinical_controlled.weighted_stance.toFixed(2)}</b> on a −2…+2 scale. The ${ctrlHarm.length} controlled studies that report a signal have serious weaknesses: implausibly short latency and selection bias (Seoul cohort), a signal that reverses with a 12-month lag (Pescara), a small single-centre design (pancreatic cancer), or retraction (Japan mortality). Harm reports come mostly from single case reports (${clin.filter(d => d.evidence_tier === 5 && d.stance > 0).length} papers, typical quality ≈2/10), with no denominator and often days of latency, which points to a pre-existing tumour. Several checkpoint-inhibitor cohorts report better survival after vaccination, but negative-control vaccine analyses attribute most of this to a healthy-vaccinee effect. Open questions remain on residual plasmid DNA and on cutaneous lymphoproliferative reactions (rare, mostly indolent). Neither has been linked to a measurable rise in cancer incidence.`;
+
+/* ---------- map ---------- */
+let mapGroup = "all", mapTier = "controlled", cityFilter = null, zoomK = 1;
+document.getElementById("weakToggle").onclick = e => { const on = e.currentTarget.getAttribute("aria-pressed") !== "true";
+  e.currentTarget.setAttribute("aria-pressed", on); mapTier = on ? "all" : "controlled"; document.getElementById("weakKey").hidden = !on; drawMap(); };
+
+const W = 1000, H = 520;
+const svg = d3.select("#map").attr("viewBox", `0 0 ${W} ${H}`);
+const proj = d3.geoNaturalEarth1().fitExtent([[10, 10], [W - 10, H - 10]], {type: "Sphere"});
+const path = d3.geoPath(proj);
+const countries = topojson.feature(WORLD, WORLD.objects.countries).features.filter(f => f.id !== "010");
+const gRoot = svg.append("g");
+const gLand = gRoot.append("g"), gDots = gRoot.append("g");
+const zoom = d3.zoom().scaleExtent([1, 14]).translateExtent([[0, 0], [W, H]]).on("zoom", e => { zoomK = e.transform.k; gRoot.attr("transform", e.transform); sizeDots(); });
+svg.call(zoom).on("dblclick.zoom", null);
+document.getElementById("zin").onclick = () => svg.transition().duration(300).call(zoom.scaleBy, 1.8);
+document.getElementById("zout").onclick = () => svg.transition().duration(300).call(zoom.scaleBy, 1 / 1.8);
+document.getElementById("zreset").onclick = () => svg.transition().duration(400).call(zoom.transform, d3.zoomIdentity);
+let rScale;
+function cities() {
+  const rows = S.filter(d => d.lat != null && (mapGroup === "all" || d.evidence_group === mapGroup) && (mapTier === "all" || d.evidence_tier <= 3));
+  return d3.rollups(rows, v => { const w = d3.sum(v, d => d.weight);
+      return { city: v[0].city, country: v[0].country, lat: v[0].lat, lon: v[0].lon, n: v.length, w,
+      strong: v.some(d => d.evidence_tier <= 3),
+      harm: v.filter(d => d.stance > 0).length, neu: v.filter(d => d.stance === 0).length, no: v.filter(d => d.stance < 0).length,
+      mean: w > 0 ? d3.sum(v, d => d.weight * d.stance) / w : d3.mean(v, d => d.stance), q: d3.mean(v, d => d.quality),
+      papers: v.slice().sort((a, b) => b.weight - a.weight) }; },
+    d => d.city + "|" + d.country).map(d => d[1]).sort((a, b) => b.w - a.w);
+}
+function sizeDots() { gDots.selectAll("circle").attr("r", d => rScale(d.w) / Math.sqrt(zoomK)).attr("stroke-width", 1.5 / Math.sqrt(zoomK)); }
+function drawMap() {
+  gLand.selectAll("path").data(countries).join("path").attr("d", path).attr("fill", css("--land")).attr("stroke", css("--surface")).attr("stroke-width", 0.5);
+  const data = cities();
+  rScale = d3.scaleSqrt().domain([0, d3.max(data, d => d.w) || 1]).range([2.5, 20]).clamp(true);
+  const col = d => css(d.mean > 0.2 ? "--harm" : d.mean < -0.2 ? "--noharm" : "--neutral");
+  gDots.selectAll("circle").data(data, d => d.city + d.country).join("circle")
+    .attr("cx", d => proj([d.lon, d.lat])[0]).attr("cy", d => proj([d.lon, d.lat])[1])
+    .attr("fill", d => d.strong ? col(d) : "none").attr("fill-opacity", 0.85)
+    .attr("stroke", d => d.strong ? css("--surface") : col(d)).attr("stroke-opacity", d => d.strong ? 1 : 0.6).style("cursor", "pointer").style("pointer-events", "all")
+    .on("mouseenter", (e, d) => showTip(`<div class="t">${esc(d.city)}, ${esc(d.country)}</div><div class="m">${d.n} paper${d.n > 1 ? "s" : ""} · mean quality ${d.q.toFixed(1)}/10 · evidence weight ${d.w.toFixed(2)}</div>
+      <div class="m">Weighted stance ${(d.mean > 0 ? "+" : "") + d.mean.toFixed(2)} (−2 no harm … +2 harm)${d.strong ? "" : " · weak evidence only"}</div>
+      <div class="m">${d.harm} harm signal · ${d.neu} neutral · ${d.no} no harm/benefit</div>
+      <ul>${d.papers.slice(0, 4).map(p => `<li>${esc(p.title.slice(0, 90))}${p.title.length > 90 ? "…" : ""} <span class="m">(${p.year}, tier ${p.evidence_tier}, Q${p.quality})</span></li>`).join("")}</ul>${d.n > 4 ? `<div class="m">+${d.n - 4} more, click to list</div>` : ""}`, e))
+    .on("mousemove", moveTip).on("mouseleave", hideTip)
+    .on("click", (e, d) => { cityFilter = d.city + "|" + d.country; page = 1; renderTable(); document.getElementById("tbl").scrollIntoView({behavior: "smooth", block: "start"}); });
+  sizeDots();
+  document.getElementById("mapCount").textContent = `${d3.sum(data, d => d.n)} papers · ${data.length} cities`;
+}
+
+/* ---------- tier chart ---------- */
+function drawTiers() {
+  const el = d3.select("#tiers"); el.selectAll("*").remove();
+  const w = el.node().parentNode.clientWidth - 40, rowH = 44, m = {l: 150, r: 56, t: 8, b: 26}, h = m.t + m.b + rowH * 5;
+  el.attr("viewBox", `0 0 ${w} ${h}`).attr("width", "100%");
+  const names = {1: "1 · RCT / meta-analysis", 2: "2 · Cohort / case-control", 3: "3 · Ecological / ITS", 4: "4 · Case series / SR", 5: "5 · Case reports"};
+  const rows = [1, 2, 3, 4, 5].map(t => { const r = clin.filter(d => d.evidence_tier === t); const tw = d3.sum(r, d => d.weight);
+    return { t, no: r.filter(d => d.stance < 0).length, neu: r.filter(d => d.stance === 0).length, harm: r.filter(d => d.stance > 0).length, ws: tw ? d3.sum(r, d => d.weight * d.stance) / tw : null, n: r.length }; });
+  const x = d3.scaleLinear().domain([0, d3.max(rows, d => d.n)]).nice().range([m.l, w - m.r]);
+  el.append("g").attr("class", "axis").attr("transform", `translate(0,${h - m.b})`).call(d3.axisBottom(x).ticks(5).tickSize(-(h - m.t - m.b)).tickSizeOuter(0)).call(g => g.select(".domain").remove()).call(g => g.selectAll("line").attr("stroke", css("--line")));
+  const keys = [["no", "--noharm", "No harm / benefit"], ["neu", "--neutral", "Neutral"], ["harm", "--harm", "Harm signal"]];
+  rows.forEach((r, i) => {
+    const y = m.t + i * rowH + 10, bh = 22; let x0 = 0;
+    el.append("text").attr("x", 0).attr("y", y + bh / 2 + 4).text(names[r.t]).style("fill", css("--ink"));
+    keys.forEach(([k, v, lab], j) => {
+      const val = r[k]; if (!val) return;
+      const xs = x(x0), xe = x(x0 + val) - 2; x0 += val;
+      const last = keys.slice(j + 1).every(([kk]) => !r[kk]);
+      const rr = last ? Math.min(4, (xe - xs) / 2) : 0;
+      el.append("path").attr("d", `M${xs},${y}H${xe - rr}${rr ? `Q${xe},${y} ${xe},${y + rr}V${y + bh - rr}Q${xe},${y + bh} ${xe - rr},${y + bh}` : `V${y + bh}`}H${xs}Z`)
+        .attr("fill", css(v)).on("mouseenter", e => showTip(`<div class="t">Tier ${names[r.t]}</div><div class="m">${lab}: ${val} of ${r.n}</div>`, e)).on("mousemove", moveTip).on("mouseleave", hideTip);
+    });
+    if (r.ws != null) el.append("text").attr("x", x(r.n) + 6).attr("y", y + bh / 2 + 4).text((r.ws > 0 ? "+" : "") + r.ws.toFixed(2)).style("fill", css("--ink")).style("font-weight", 600);
+  });
+  const lg = d3.select(el.node().parentNode).selectAll(".legend").data([0]).join("div").attr("class", "legend").style("margin-top", "8px");
+  lg.html(keys.map(([, v, l]) => `<span><i style="background:var(${v})"></i>${l}</span>`).join(""));
+}
+
+/* ---------- quality strip ---------- */
+function drawQuality() {
+  const el = d3.select("#quality"); el.selectAll("*").remove();
+  const rows = S.filter(d => d.grading === "manual");
+  const w = el.node().parentNode.clientWidth - 40, m = {l: 130, r: 16, t: 10, b: 30}, band = 78, h = m.t + m.b + band * 3;
+  el.attr("viewBox", `0 0 ${w} ${h}`).attr("width", "100%");
+  const x = d3.scaleLinear().domain([0, 10]).range([m.l, w - m.r]);
+  el.append("g").attr("class", "axis").attr("transform", `translate(0,${h - m.b})`).call(d3.axisBottom(x).ticks(10).tickSize(-(h - m.t - m.b)).tickSizeOuter(0)).call(g => g.select(".domain").remove()).call(g => g.selectAll("line").attr("stroke", css("--line")));
+  el.append("text").attr("x", w - m.r).attr("y", h - 2).attr("text-anchor", "end").text("quality score →");
+  [1, 0, -1].forEach((s, i) => {
+    const yc = m.t + band * i + band / 2, pts = rows.filter(d => sideOf(d.stance) === s);
+    el.append("text").attr("x", 0).attr("y", yc - 6).text(SIDE[s].label).style("fill", css("--ink"));
+    el.append("text").attr("x", 0).attr("y", yc + 10).text(`${pts.length} papers · median ${d3.median(pts, d => d.quality)}`);
+    const bins = d3.group(pts, d => d.quality);
+    bins.forEach((arr, q) => arr.sort((a, b) => a.evidence_tier - b.evidence_tier).forEach((d, k) => {
+      const col = Math.floor(k / 9), row = k % 9;
+      const ncol = Math.ceil(arr.length / 9);
+      el.append("circle").attr("cx", x(q) + (col - (ncol - 1) / 2) * 8)
+        .attr("cy", yc + (row - 4) * 7.6).attr("r", 3.4).attr("fill", css(SIDE[s].v)).attr("stroke", css("--surface")).attr("stroke-width", 1)
+        .on("mouseenter", e => showTip(`<div class="t">${esc(d.title)}</div><div class="m">${d.year} · ${pretty(d.design)} · Q${d.quality}/10</div><div style="margin-top:4px">${esc(d.key_result)}</div>`, e)).on("mousemove", moveTip).on("mouseleave", hideTip);
+    }));
+  });
+}
+
+/* ---------- years ---------- */
+function drawYears() {
+  const el = d3.select("#years"); el.selectAll("*").remove();
+  const yrs = d3.range(d3.min(S, d => d.year), d3.max(S, d => d.year) + 1);
+  const w = el.node().parentNode.clientWidth - 40, m = {l: 32, r: 10, t: 10, b: 26}, h = 220;
+  el.attr("viewBox", `0 0 ${w} ${h}`).attr("width", "100%");
+  const data = yrs.map(y => { const r = S.filter(d => d.year === y); return {y, no: r.filter(d => d.stance < 0).length, neu: r.filter(d => d.stance === 0).length, harm: r.filter(d => d.stance > 0).length, n: r.length}; });
+  const x = d3.scaleBand().domain(yrs).range([m.l, w - m.r]).padding(0.35);
+  const y = d3.scaleLinear().domain([0, d3.max(data, d => d.n)]).nice().range([h - m.b, m.t]);
+  el.append("g").attr("class", "axis").attr("transform", `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(4).tickSize(-(w - m.l - m.r))).call(g => g.select(".domain").remove()).call(g => g.selectAll("line").attr("stroke", css("--line")));
+  el.append("g").attr("class", "axis").attr("transform", `translate(0,${h - m.b})`).call(d3.axisBottom(x).tickSize(0)).call(g => g.select(".domain").attr("stroke", css("--line")));
+  const bw = Math.min(24, x.bandwidth()), keys = [["no", "--noharm", "No harm / benefit"], ["neu", "--neutral", "Neutral"], ["harm", "--harm", "Harm signal"]];
+  data.forEach(d => {
+    let acc = 0; const cx = x(d.y) + (x.bandwidth() - bw) / 2;
+    keys.forEach(([k, v, lab], j) => {
+      if (!d[k]) return; const y0 = y(acc), y1 = y(acc + d[k]) + 2; acc += d[k];
+      const top = keys.slice(j + 1).every(([kk]) => !d[kk]), r = top ? Math.min(4, (y0 - y1) / 2) : 0;
+      el.append("path").attr("d", `M${cx},${y0}V${y1 + r}${r ? `Q${cx},${y1} ${cx + r},${y1}H${cx + bw - r}Q${cx + bw},${y1} ${cx + bw},${y1 + r}` : `H${cx + bw}`}V${y0}Z`).attr("fill", css(v))
+        .on("mouseenter", e => showTip(`<div class="t">${d.y}</div><div class="m">${lab}: ${d[k]} · total ${d.n}</div>`, e)).on("mousemove", moveTip).on("mouseleave", hideTip);
+    });
+    el.append("text").attr("x", cx + bw / 2).attr("y", y(d.n) - 5).attr("text-anchor", "middle").text(d.n);
+  });
+  d3.select(el.node().parentNode).selectAll(".legend").data([0]).join("div").attr("class", "legend").style("margin-top", "8px")
+    .html(keys.map(([, v, l]) => `<span><i style="background:var(${v})"></i>${l}</span>`).join(""));
+}
+
+/* ---------- key studies ---------- */
+function pill(d) { const s = sideOf(d.stance); return `<span class="pill"><i style="background:var(${SIDE[s].v})"></i>${SIDE[s].label}</span>`; }
+document.getElementById("keyList").innerHTML = ctrl.slice().sort((a, b) => b.weight - a.weight).map(d => `
+  <div class="key"><div class="score">${d.quality}<small>/10 quality</small></div><div>
+    <div class="ttl"><a href="https://pubmed.ncbi.nlm.nih.gov/${d.pmid}/" target="_blank" rel="noopener" style="color:inherit">${esc(d.title)}</a></div>
+    <div class="meta">${pill(d)}<span class="pill">Tier ${d.evidence_tier} · ${pretty(d.design)}</span>${d.flag ? `<span class="flag">${pretty(d.flag)}</span> · ` : ""}${esc(d.journal)} ${d.year} · ${esc(d.city || "")}${d.sample_size ? " · " + (/^[~\d<>]/.test(d.sample_size) ? "n=" : "") + esc(d.sample_size) : ""}</div>
+    <div class="res">${esc(d.key_result)}</div><div class="note">${esc(d.note)}</div></div></div>`).join("");
+
+/* ---------- table ---------- */
+const cols = [["year", "Year", "num"], ["title", "Study"], ["design", "Design", "hide-sm"], ["vaccine", "Vaccine", "hide-sm"], ["stance", "Stance"], ["evidence_tier", "Tier", "num"], ["quality", "Quality", "num"], ["city", "City", "hide-sm"]];
+let sortKey = "weight", sortDir = -1, page = 1, open = new Set();
+const thead = document.querySelector("#tbl thead"), tbody = document.querySelector("#tbl tbody");
+thead.innerHTML = "<tr>" + cols.map(([k, l, c]) => `<th data-k="${k}" class="${c || ""}">${l}</th>`).join("") + "</tr>";
+thead.querySelectorAll("th").forEach(th => th.onclick = () => { const k = th.dataset.k; sortDir = sortKey === k ? -sortDir : (k === "title" || k === "city" ? 1 : -1); sortKey = k; renderTable(); });
+["q", "fGroup", "fSide"].forEach(id => document.getElementById(id).addEventListener("input", () => { page = 1; renderTable(); }));
+document.getElementById("clearCity").onclick = () => { cityFilter = null; renderTable(); };
+function renderTable() {
+  const q = document.getElementById("q").value.toLowerCase(), g = document.getElementById("fGroup").value, s = document.getElementById("fSide").value;
+  let rows = S.filter(d => (!g || d.evidence_group === g) && (s === "" || sideOf(d.stance) === +s) && (!cityFilter || d.city + "|" + d.country === cityFilter)
+    && (!q || [d.title, d.journal, d.city, d.country, d.note, d.key_result, d.design, d.first_author].join(" ").toLowerCase().includes(q)));
+  rows.sort((a, b) => { const A = a[sortKey], B = b[sortKey]; return (A > B ? 1 : A < B ? -1 : 0) * sortDir || b.quality - a.quality; });
+  const cc = document.getElementById("clearCity"); cc.hidden = !cityFilter; if (cityFilter) cc.textContent = "✕ " + cityFilter.replace("|", ", ");
+  const shown = rows.slice(0, page * 40);
+  tbody.innerHTML = shown.map(d => `<tr class="row" data-id="${d.pmid}"><td class="num">${d.year}</td><td>${esc(d.title)}${d.flag ? ` <span class="flag">${pretty(d.flag)}</span>` : ""}<div class="meta" style="color:var(--ink-3);font-size:12px">${esc(d.first_author || "")} · ${esc(d.journal)}</div></td>
+    <td class="hide-sm">${pretty(d.design)}</td><td class="hide-sm">${pretty(d.vaccine)}</td><td>${pill(d)}</td><td class="num">${d.evidence_tier}</td><td class="num">${d.quality}</td><td class="hide-sm">${esc(d.city || "—")}</td></tr>
+    ${open.has(d.pmid) ? `<tr class="detail"><td></td><td colspan="7"><b style="color:var(--ink)">Key result:</b> ${esc(d.key_result)}<br><b style="color:var(--ink)">Grading note:</b> ${esc(d.note)}<br>${pretty(d.question)} · finding: ${pretty(d.finding)} · risk of bias: ${esc(d.risk_of_bias)} · weight ${d.weight} · ${d.grading} grading · <a href="https://pubmed.ncbi.nlm.nih.gov/${d.pmid}/" target="_blank" rel="noopener">PubMed ${d.pmid}</a>${d.doi ? ` · <a href="https://doi.org/${esc(d.doi)}" target="_blank" rel="noopener">DOI</a>` : ""}</td></tr>` : ""}`).join("");
+  tbody.querySelectorAll("tr.row").forEach(tr => tr.onclick = () => { const id = tr.dataset.id; open.has(id) ? open.delete(id) : open.add(id); renderTable(); });
+  const more = document.getElementById("tblCount");
+  more.innerHTML = `${shown.length} of ${rows.length} shown` + (rows.length > shown.length ? ` · <button class="chip" id="moreBtn">Show more</button>` : "");
+  const mb = document.getElementById("moreBtn"); if (mb) mb.onclick = () => { page++; renderTable(); };
+}
+
+/* ---------- prisma ---------- */
+const pr = SUM.prisma;
+document.getElementById("prisma").innerHTML = `<span class="b">${fmt(pr.identified)} identified</span> → <span class="b">−${fmt(pr.excluded_rule_prescreen)} rule pre-screen</span> → <span class="b">−${fmt(pr.excluded_title_screen)} title screen</span> → <span class="b">${pr.graded} read & graded</span> → <span class="b">−${pr.excluded_after_reading} excluded</span> → <span class="b">${pr.included} included</span>`;
+
+function drawAll() { drawMap(); drawTiers(); drawQuality(); drawYears(); }
+drawAll(); renderTable();
+let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { drawTiers(); drawQuality(); drawYears(); }, 150); });
+</script>
+</body>
+</html>
