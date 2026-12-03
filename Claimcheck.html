@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<!-- saved from url=(0022)http://127.0.0.1:8765/ -->
+<html lang="en"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+  
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Claimcheck</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com/">
+  <link href="./Claimcheck_files/css2" rel="stylesheet">
+  <link rel="stylesheet" href="./Claimcheck_files/style.css">
+</head>
+<body>
+  <canvas id="stars" aria-hidden="true" width="1920" height="887"></canvas>
+  <div class="horizon" aria-hidden="true"></div>
+
+  <nav class="nav">
+    <a class="mark" href="http://127.0.0.1:8765/">Claimcheck</a>
+    <a class="nav-link" href="http://127.0.0.1:8765/#library">Library</a>
+  </nav>
+
+  <main>
+    <!-- 1. Form: what to test -->
+    <section id="view-form" class="view">
+      <p class="eyebrow">PubMed · Semantic Scholar · local LLM</p>
+      <h1>Test a claim<br>against the literature</h1>
+
+      <form id="form" novalidate="">
+        <label class="field big">
+          <span>Claim</span>
+          <input id="claim" placeholder="Alcohol causes cancer" autocomplete="off">
+        </label>
+
+        <!-- Filled by the LLM a moment after you stop typing -->
+        <div class="plan" id="plan">
+          <p class="plan-status" id="plan-status">Type a claim. The search plan appears here.</p>
+          <div class="plan-body" id="plan-body" hidden="">
+            <div class="plan-chain">
+              <span><small>Exposure</small><b id="plan-exposure"></b></span>
+              <span class="arrow" id="plan-direction"></span>
+              <span><small>Outcome</small><b id="plan-outcome"></b></span>
+            </div>
+            <label class="field">
+              <span>PubMed query <em>generated · edit if you like</em></span>
+              <textarea id="query" rows="3" spellcheck="false"></textarea>
+            </label>
+          </div>
+        </div>
+
+        <div class="row">
+          <label class="field narrow">
+            <span>Relevant papers</span>
+            <input id="n" type="number" min="1" max="500" value="15">
+          </label>
+          <p class="field-note">Off-topic papers are screened out automatically. Up to 5× this many are checked.</p>
+        </div>
+
+        <details class="advanced">
+          <summary>Advanced</summary>
+          <div class="row">
+            <label class="field grow">
+              <span>Model</span>
+              <select id="model"><option selected="">gemma4:e2b</option></select>
+            </label>
+            <label class="check">
+              <input type="checkbox" id="fresh">
+              <span>Start fresh <em>forget saved and screened-out papers for this claim</em></span>
+            </label>
+          </div>
+        </details>
+
+        <div class="submit-row">
+          <button class="btn" type="submit" id="launch">Launch</button>
+          <p class="form-error" id="form-error" role="alert" hidden=""></p>
+        </div>
+      </form>
+    </section>
+
+    <!-- 2. Running: live progress -->
+    <section id="view-run" class="view" hidden="">
+      <p class="eyebrow">In progress · <span id="run-topic"></span></p>
+      <h1 class="claim-title" id="run-claim"></h1>
+
+      <ol class="stages" id="stages">
+        <li data-stage="plan"><b>01</b>Plan search</li>
+        <li data-stage="collect"><b>02</b>Find &amp; screen</li>
+        <li data-stage="rate"><b>03</b>Read findings</li>
+        <li data-stage="results"><b>04</b>Weigh evidence</li>
+        <li data-stage="report"><b>05</b>Build report</li>
+      </ol>
+
+      <div class="bar"><span id="bar"></span></div>
+      <p class="readout"><span id="readout-text">Starting</span><span id="readout-count"></span></p>
+
+      <pre class="telemetry" id="telemetry" aria-live="polite"></pre>
+      <button class="btn ghost" id="abort" type="button">Abort</button>
+    </section>
+
+    <!-- 3. Finished: verdict + open / download -->
+    <section id="view-done" class="view" hidden="">
+      <p class="eyebrow" id="done-eyebrow">Complete</p>
+      <h1 class="claim-title" id="done-claim"></h1>
+
+      <div class="result">
+        <div class="result-score">
+          <span id="done-score"></span>
+          <span class="unit">weighted stance · −10 to +10</span>
+        </div>
+        <p id="done-text"></p>
+      </div>
+
+      <div class="actions">
+        <a class="btn solid" id="open-report" target="_blank" rel="noopener">Open report</a>
+        <a class="btn" id="download-report">Download</a>
+        <button class="btn text" id="again" type="button">New claim</button>
+      </div>
+    </section>
+
+    <!-- 4. Everything run before -->
+    <section id="library" class="library">
+      <h2>Library</h2>
+      <ol id="topics" class="topics"><li>
+      <div><div class="topic-claim">Coffee reduces the risk of liver cancer</div><div class="topic-meta">coffee consumption → liver cancer · 5 relevant · gemma4:e2b</div></div>
+      <div class="topic-score">+5.5</div>
+      <div class="topic-actions"><a href="http://127.0.0.1:8765/report/coffee-reduces-the-risk-of-liver-cancer" target="_blank" rel="noopener">Open</a><a href="http://127.0.0.1:8765/report/coffee-reduces-the-risk-of-liver-cancer?download=1">Download</a>
+        <button type="button" data-claim="Coffee reduces the risk of liver cancer">Add papers</button>
+      </div>
+    </li><li>
+      <div><div class="topic-claim">Alcohol causes cancer</div><div class="topic-meta">alcohol → cancer · 12 relevant · gemma4:e2b</div></div>
+      <div class="topic-score">+3.5</div>
+      <div class="topic-actions"><a href="http://127.0.0.1:8765/report/alcohol-causes-cancer" target="_blank" rel="noopener">Open</a><a href="http://127.0.0.1:8765/report/alcohol-causes-cancer?download=1">Download</a>
+        <button type="button" data-claim="Alcohol causes cancer">Add papers</button>
+      </div>
+    </li><li>
+      <div><div class="topic-claim">mRNA vaccines cause cancer</div><div class="topic-meta">mRNA vaccines → cancer · 3 relevant · 37 screened out · not enough evidence · gemma4:e2b</div></div>
+      <div class="topic-score">N/A</div>
+      <div class="topic-actions"><a href="http://127.0.0.1:8765/report/mrna-vaccines-cause-cancer" target="_blank" rel="noopener">Open</a><a href="http://127.0.0.1:8765/report/mrna-vaccines-cause-cancer?download=1">Download</a>
+        <button type="button" data-claim="mRNA vaccines cause cancer">Add papers</button>
+      </div>
+    </li></ol>
+      <p class="empty" id="topics-empty" hidden="">Nothing here yet. Launch your first claim above.</p>
+    </section>
+  </main>
+
+  <script src="./Claimcheck_files/app.js"></script>
+
+
+</body></html>
